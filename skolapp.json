@@ -1,0 +1,7 @@
+{
+  "description": "Retro-arkadspel där barnet klättrar uppför Kongs torn och övar huvudräkning med de fyra räknesätten genom att svara på frågetunnor. Fem nivåer som följer barnet, kombo, stjärnor och bananer – inget konto behövs.",
+  "subject": "matte",
+  "age": "3-6",
+  "app_type": "spel",
+  "curriculum": ["MA.4-6.1.6", "MA.4-6.1.7"]
+}
