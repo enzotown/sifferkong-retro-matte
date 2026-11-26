@@ -1,32 +1,58 @@
-// Sifferkong – retro tornklättring. Logisk upplösning 224×256, skalas med CSS.
+// Sifferkong – retro tornklättring. Logisk höjd 256, bredden följer skärmen.
 import { makeQuestion } from './questions.js';
 
-export const W = 224, H = 256;
+export const H = 256;
 const FLOORS = [244, 196, 148, 100, 52]; // golvets ovansida, nerifrån och upp
-const LADDERS = [[188, 40], [32, 148], [188, 84], [40, 160]]; // stege x per våningsgap
+// stegar i andelar av bredden – två per våningsgap, i sicksack
+const LADDER_FRACS = [[0.82, 0.18], [0.12, 0.62], [0.8, 0.36], [0.18, 0.66]];
 const rnd = (a, b) => a + Math.random() * (b - a);
+const clampW = (w) => Math.max(180, Math.min(620, w));
 
 export class Engine {
-  constructor(tower, cb) {
+  constructor(tower, cb, width = 224) {
     this.cb = cb;
     this.tower = tower;
     this.diff = Math.min(5, tower);
+    this.W = clampW(width);
+    this.ladders = this.makeLadders();
     this.input = { left: false, right: false, up: false, down: false };
-    this.player = { x: 16, y: FLOORS[0], floor: 0, climb: null, facing: 1, walk: 0 };
+    this.player = { x: 16, y: FLOORS[0], floor: 0, climb: null, facing: 1, walk: 0, air: 0, jv: 0 };
     this.barrels = [];
     this.spawnT = 1.2;
     this.spawnEvery = Math.max(3, 5.5 - tower * 0.35);
-    this.barrelSpeed = 36 + this.diff * 5;
     this.score = 0; this.combo = 0; this.streak = 0;
     this.firstTry = 0; this.total = 0; this.elapsed = 0;
     this.current = null; this.paused = false; this.grace = 0;
     this.bossDone = false; this.winT = 0; this.wonSent = false;
     this.throwT = 0; this.t = 0;
     this.particles = []; this.floats = [];
-    this.stars = Array.from({ length: 45 }, (_, i) => ({
-      x: (i * 53 + 11) % W, y: (i * 97 + 7) % 210, s: i % 3 === 0 ? 2 : 1, p: i * 0.7,
+    this.stars = this.makeStars();
+  }
+
+  makeLadders() {
+    return LADDER_FRACS.map((fr) => fr.map((f) => Math.round(Math.max(18, Math.min(this.W - 18, f * this.W)))));
+  }
+
+  makeStars() {
+    return Array.from({ length: 55 }, (_, i) => ({
+      x: (i * 53 + 11) % this.W, y: (i * 97 + 7) % 210, s: i % 3 === 0 ? 2 : 1, p: i * 0.7,
     }));
   }
+
+  setWidth(w) {
+    const nw = clampW(w);
+    if (Math.abs(nw - this.W) < 1) return;
+    this.W = nw;
+    this.ladders = this.makeLadders();
+    this.stars = this.makeStars();
+    const p = this.player;
+    p.x = Math.max(8, Math.min(this.W - 8, p.x));
+    if (p.climb) p.climb = null;
+    for (const b of this.barrels) b.x = Math.max(10, Math.min(this.W - 10, b.x));
+  }
+
+  get walkSpeed() { return this.W * 0.33; }
+  get barrelSpeed() { return this.W * (0.155 + this.diff * 0.025); }
 
   emitHud() { this.cb.onHud({ score: this.score, combo: this.combo, diff: this.diff }); }
 
@@ -77,7 +103,7 @@ export class Engine {
       this.float(`+${points}`, this.player.x, this.player.y - 22);
       this.current = null;
       this.grace = 0.9;
-      if (c.boss) { this.winT = 0.0001; this.burst(196, 44, '#ffe14d', 24); }
+      if (c.boss) { this.winT = 0.0001; this.burst(this.W - 28, 44, '#ffe14d', 24); }
       else if (c.ladder) {
         const p = this.player, f = c.ladder.fromFloor;
         p.climb = { lx: c.ladder.lx, topY: FLOORS[f + 1], botY: FLOORS[f], topFloor: f + 1, botFloor: f, auto: true };
@@ -92,6 +118,15 @@ export class Engine {
     if (c.attempts >= 3) this.diff = Math.max(1, this.diff - 1);
     this.emitHud();
     return { correct: false, hint: c.q.hint };
+  }
+
+  jump() {
+    const p = this.player;
+    if (this.paused || this.winT || p.climb || p.air > 0) return false;
+    p.jv = 132;
+    p.air = 0.01;
+    this.cb.onJump?.();
+    return true;
   }
 
   tap(x, y) {
@@ -138,8 +173,8 @@ export class Engine {
     if (this.paused) return; // bossfrågan kan ha öppnats vid toppen
     this.updateBarrels(dt);
 
-    // kollision → fråge tunna
-    if (this.grace <= 0) {
+    // kollision → frågetunna (hoppar man är man över tunnan)
+    if (this.grace <= 0 && this.player.air < 5) {
       const p = this.player;
       for (const b of this.barrels) {
         if (Math.abs(b.x - p.x) < 11 && Math.abs(b.y - p.y) < 15) { this.ask(b); break; }
@@ -149,6 +184,7 @@ export class Engine {
 
   updatePlayer(dt) {
     const p = this.player, i = this.input;
+
     if (p.climb) {
       const c = p.climb;
       if (c.auto) { p.y -= 52 * dt; p.walk += dt * 8; }
@@ -170,16 +206,26 @@ export class Engine {
       }
       return;
     }
+
     const dir = (i.right ? 1 : 0) - (i.left ? 1 : 0);
     if (dir) {
-      p.x = Math.max(8, Math.min(216, p.x + dir * 72 * dt));
+      p.x = Math.max(8, Math.min(this.W - 8, p.x + dir * this.walkSpeed * dt));
       p.facing = dir; p.walk += dt * 10;
     }
+
+    // hopp
+    if (p.air > 0) {
+      p.air += p.jv * dt;
+      p.jv -= 430 * dt;
+      if (p.air <= 0) { p.air = 0; p.jv = 0; }
+    }
+
+    if (p.air > 0) return;
     if (i.up && p.floor < 4) {
-      const lx = LADDERS[p.floor].find((x) => Math.abs(p.x - x) < 9);
+      const lx = this.ladders[p.floor].find((x) => Math.abs(p.x - x) < 9);
       if (lx !== undefined) this.askLadder(lx);
     } else if (i.down && p.floor > 0) {
-      const lx = LADDERS[p.floor - 1].find((x) => Math.abs(p.x - x) < 9);
+      const lx = this.ladders[p.floor - 1].find((x) => Math.abs(p.x - x) < 9);
       if (lx !== undefined) {
         p.climb = { lx, topY: FLOORS[p.floor], botY: FLOORS[p.floor - 1], topFloor: p.floor, botFloor: p.floor - 1 };
         p.x = lx;
@@ -201,9 +247,9 @@ export class Engine {
       }
       b.x += b.dir * this.barrelSpeed * dt;
       if (b.x < 10) { b.x = 10; b.dir = 1; }
-      if (b.x > 214) { b.x = 214; b.dir = -1; }
+      if (b.x > this.W - 10) { b.x = this.W - 10; b.dir = -1; }
       if (b.floor > 0) {
-        for (const lx of LADDERS[b.floor - 1]) {
+        for (const lx of this.ladders[b.floor - 1]) {
           const key = `${b.floor}:${lx}`;
           if (Math.abs(b.x - lx) < 3 && !b.seen[key]) {
             b.seen[key] = true;
@@ -218,6 +264,7 @@ export class Engine {
   }
 
   render(ctx) {
+    const W = this.W;
     ctx.fillStyle = '#120826';
     ctx.fillRect(0, 0, W, H);
     for (const s of this.stars) {
@@ -234,8 +281,8 @@ export class Engine {
       for (let x = 8; x < W; x += 16) ctx.fillRect(x, y + 4, 3, 2);
     }
     // stegar
-    for (let g = 0; g < LADDERS.length; g++) {
-      for (const lx of LADDERS[g]) {
+    for (let g = 0; g < this.ladders.length; g++) {
+      for (const lx of this.ladders[g]) {
         const top = FLOORS[g + 1], bot = FLOORS[g];
         ctx.fillStyle = '#2de2e6';
         ctx.fillRect(lx - 6, top, 2, bot - top);
@@ -264,21 +311,23 @@ export class Engine {
     ctx.globalAlpha = 1;
   }
 
+  bananaX() { return this.W - 34; }
+
   drawBanana(ctx) {
     if (this.winT) {
-      // bananen flyger till hjäten
       const k = Math.min(1, this.winT / 1.2);
-      const x = 190 + (this.player.x - 190) * k;
-      const y = 40 + (this.player.y - 56 - 40) * k;
+      const bx = this.bananaX();
+      const x = bx + (this.player.x - bx) * k;
+      const y = 40 + (this.player.y - 56 - this.player.air - 40) * k;
       this.bananaAt(ctx, x, y);
       return;
     }
     const glow = 0.25 + 0.15 * Math.sin(this.t * 3);
     ctx.globalAlpha = glow;
     ctx.fillStyle = '#ffe14d';
-    ctx.fillRect(186, 34, 22, 18);
+    ctx.fillRect(this.W - 38, 34, 22, 18);
     ctx.globalAlpha = 1;
-    this.bananaAt(ctx, 190, 40);
+    this.bananaAt(ctx, this.bananaX(), 40);
   }
 
   bananaAt(ctx, x, y) {
@@ -324,10 +373,9 @@ export class Engine {
 
   drawHero(ctx) {
     const p = this.player;
-    const x = Math.round(p.x - 6), y = Math.round(p.y - 16);
+    const x = Math.round(p.x - 6), y = Math.round(p.y - 16 - p.air);
     const step = Math.floor(p.walk) % 2;
-    ctx.fillStyle = '#ff3b3b';
-    ctx.fillRect(x + 1, y, 10, 3);
+    ctx.fillStyle = '#ff3b3b'; ctx.fillRect(x + 1, y, 10, 3);
     ctx.fillRect(x + (p.facing > 0 ? 8 : -1), y + 2, 5, 2);
     ctx.fillStyle = '#ffd9a0';
     ctx.fillRect(x + 2, y + 3, 8, 5);
@@ -340,7 +388,12 @@ export class Engine {
       ctx.fillRect(x + 11, y + 5, 2, 5);
     }
     ctx.fillStyle = '#1b6b8f';
-    ctx.fillRect(x + 2, y + 13 + (step ? 1 : 0), 3, 3 - (step ? 1 : 0));
-    ctx.fillRect(x + 7, y + 13 + (step ? 0 : 1), 3, 3 - (step ? 0 : 1));
+    if (p.air > 0) {
+      ctx.fillRect(x + 1, y + 11, 4, 3);
+      ctx.fillRect(x + 7, y + 11, 4, 3);
+    } else {
+      ctx.fillRect(x + 2, y + 13 + (step ? 1 : 0), 3, 3 - (step ? 1 : 0));
+      ctx.fillRect(x + 7, y + 13 + (step ? 0 : 1), 3, 3 - (step ? 0 : 1));
+    }
   }
 }

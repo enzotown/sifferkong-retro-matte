@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import GameCanvas from './GameCanvas.jsx';
+import Joystick from './Joystick.jsx';
 import Question from './Question.jsx';
 import { sfx, setSound } from './game/sound.js';
 
@@ -70,13 +71,14 @@ export default function App() {
     if (!v) ev('sound_off');
   };
 
-  const hold = (k) => ({
-    onPointerDown: (e) => { e.preventDefault(); if (apiRef.current) apiRef.current.input[k] = true; },
-    onPointerUp: () => { if (apiRef.current) apiRef.current.input[k] = false; },
-    onPointerLeave: () => { if (apiRef.current) apiRef.current.input[k] = false; },
-    onPointerCancel: () => { if (apiRef.current) apiRef.current.input[k] = false; },
-    onContextMenu: (e) => e.preventDefault(),
-  });
+  const stick = (d) => {
+    const eng = apiRef.current;
+    if (!eng) return;
+    eng.input.left = !!d.left;
+    eng.input.right = !!d.right;
+    eng.input.up = !!d.up;
+    eng.input.down = !!d.down;
+  };
 
   const soundBtn = (
     <button type="button" className="sound-btn" onClick={toggleSound}
@@ -88,14 +90,14 @@ export default function App() {
   if (screen === 'start') {
     return (
       <main className="game start">
-        <img src={import.meta.env.BASE_URL + 'bilder/hjaltar.svg'} alt="Hjälten möter Kong högst upp i tornet" width={320} className="hero-img" />
+        <img src={import.meta.env.BASE_URL + 'bilder/hjaltar.svg'} alt="Hjälten möter Kong högst upp i tornet" className="hero-img" />
         <h1 className="title">SIFFER<span>KONG</span></h1>
         <p className="tagline">Klättra. Räkna. Rädda bananen.</p>
         <button type="button" className="big-btn" onClick={start}>▶ SPELA</button>
         <p className="how">
-          Styr med pilarna eller knapparna. Kong låser stegarna med mattefrågor –
-          svara rätt för att klättra. Slå sönder rullande tunnor för bonuspoäng och kombo.
-          Nå toppen och rädda bananen!
+          Vänster tumme på ratten: gå och klättra – som vänster spak på en handkontroll.
+          Höger tumme på HOPPA: hoppa över tunnorna. Kong låser stegarna med mattefrågor –
+          svara rätt för att komma upp. Nå toppen och rädda bananen!
         </p>
         <p className="records">🏆 Rekord {save.best} · 🍌 {save.bananas} · Torn {save.tower}</p>
         {soundBtn}
@@ -126,26 +128,21 @@ export default function App() {
 
   return (
     <main className="game play">
+      <GameCanvas tower={save.tower} apiRef={apiRef} onQuestion={onQuestion}
+        onHud={setHud} onWin={onWin} onJump={() => sfx.jump()} />
       <header className="hud">
-        <span className="hud-item" aria-label={`Poäng ${hud.score}`}>⭐ {hud.score}</span>
-        {hud.combo > 1 && <span className="hud-combo" aria-label={`Kombo ${hud.combo}`}>×{hud.combo}</span>}
-        <span className="hud-item">🗼 Torn {save.tower}</span>
-        <span className="hud-item">🍌 {save.bananas}</span>
+        <span className="pill" aria-label={`Poäng ${hud.score}`}>⭐ {hud.score}</span>
+        {hud.combo > 1 && <span className="pill combo" aria-label={`Kombo ${hud.combo}`}>×{hud.combo}</span>}
+        <span className="pill">🗼 {save.tower}</span>
+        <span className="pill">🍌 {save.bananas}</span>
         {soundBtn}
       </header>
-      <div className="board-wrap">
-        <GameCanvas tower={save.tower} apiRef={apiRef} onQuestion={onQuestion} onHud={setHud} onWin={onWin} />
-      </div>
-      <div className="controls">
-        <div className="dpad">
-          <button type="button" className="ctl" aria-label="Gå vänster" {...hold('left')}>◀</button>
-          <button type="button" className="ctl" aria-label="Gå höger" {...hold('right')}>▶</button>
-        </div>
-        <div className="dpad">
-          <button type="button" className="ctl" aria-label="Klättra upp" {...hold('up')}>▲</button>
-          <button type="button" className="ctl" aria-label="Klättra ner" {...hold('down')}>▼</button>
-        </div>
-      </div>
+      <Joystick onChange={stick} />
+      <button type="button" className="jump-btn" aria-label="Hoppa"
+        onPointerDown={(e) => { e.preventDefault(); apiRef.current?.jump(); }}>
+        <span className="jump-icon" aria-hidden="true">⤒</span>
+        <span className="jump-label">HOPPA</span>
+      </button>
       {question && <Question q={question} feedback={feedback} onAnswer={answer} />}
     </main>
   );

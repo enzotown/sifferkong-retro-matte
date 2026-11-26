@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
   --bg: #0d0221;
-  --panel: #1c1040;
+  --deep: #120826;
   --pink: #ff2e88;
   --cyan: #2de2e6;
   --gold: #ffe14d;
@@ -9,11 +9,13 @@
   --text: #f4efff;
 }
 * { box-sizing: border-box; }
+html, body, #root { height: 100%; }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
+  overscroll-behavior: none;
 }
 
 .game {
@@ -21,102 +23,142 @@ body {
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-           max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  height: 100dvh;
+  -webkit-touch-callout: none;
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  position: relative;
   background: radial-gradient(120% 90% at 50% 0%, #241650 0%, var(--bg) 60%);
 }
+.play { padding: 0; overflow: hidden; }
 
-/* HUD */
-.hud {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  font-size: clamp(0.85rem, 2.6vw, 1.05rem);
+/* Spelplanen fyller hela skärmen */
+canvas.board {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  background: var(--deep);
+  touch-action: manipulation;
 }
-.hud-item { white-space: nowrap; }
-.hud-combo {
-  color: var(--gold);
-  text-shadow: 0 0 12px rgba(255, 225, 77, 0.7);
-  animation: pulse 0.6s infinite alternate;
-}
-.sound-btn {
-  margin-left: auto;
-  min-width: 44px;
-  min-height: 44px;
-  font-size: 1.2rem;
-  background: var(--panel);
-  border: 2px solid var(--violet);
-  border-radius: 10px;
-  color: var(--text);
-}
-
-/* Spelplan */
-.board-wrap {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  place-items: center;
-  position: relative;
-}
-.board-wrap::after {
+/* svaga CRT-linjer över hela bilden */
+.play::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* HUD ovanpå spelet */
+.hud {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
   pointer-events: none;
 }
-canvas.board {
-  max-width: 100%;
-  max-height: 100%;
-  image-rendering: pixelated;
-  border: 3px solid var(--pink);
-  border-radius: 6px;
-  box-shadow: 0 0 26px rgba(255, 46, 136, 0.35);
-  background: #120826;
-  touch-action: manipulation;
+.pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(18, 8, 38, 0.55);
+  border: 1px solid rgba(143, 123, 255, 0.45);
+  backdrop-filter: blur(3px);
+  font-weight: 800;
+  font-size: clamp(0.72rem, 2.3vw, 0.95rem);
+  white-space: nowrap;
+}
+.pill.combo {
+  color: var(--gold);
+  border-color: rgba(255, 225, 77, 0.6);
+  animation: pulse 0.6s infinite alternate;
+}
+.sound-btn {
+  pointer-events: auto;
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
+  border-radius: 999px;
+  background: rgba(18, 8, 38, 0.55);
+  border: 1px solid rgba(143, 123, 255, 0.55);
+  color: var(--text);
+  backdrop-filter: blur(3px);
 }
 
-/* Kontroller */
-.controls {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.dpad { display: flex; gap: 12px; }
-.ctl {
-  width: clamp(64px, 17vw, 88px);
-  height: clamp(64px, 17vw, 88px);
-  font-size: 1.7rem;
-  background: var(--panel);
-  border: 3px solid var(--cyan);
-  border-radius: 14px;
-  color: var(--cyan);
-  box-shadow: 0 5px 0 #0e7d80;
+/* Joystick – vänster tumme, genomskinlig som i Roblox */
+.stick {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: clamp(104px, 19vmin, 148px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(45, 226, 230, 0.08);
+  border: 2px solid rgba(45, 226, 230, 0.35);
+  box-shadow: inset 0 0 30px rgba(45, 226, 230, 0.08);
+  display: grid;
+  place-items: center;
+  z-index: 4;
   touch-action: none;
 }
-.ctl:active { transform: translateY(3px); box-shadow: 0 2px 0 #0e7d80; background: #241650; }
+.stick-knob {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(45, 226, 230, 0.35);
+  border: 2px solid rgba(45, 226, 230, 0.75);
+  box-shadow: 0 0 18px rgba(45, 226, 230, 0.4);
+  will-change: transform;
+}
 
-/* Fråga */
+/* Hoppa – höger tumme */
+.jump-btn {
+  position: absolute;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  width: clamp(88px, 15vmin, 118px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgba(255, 46, 136, 0.16);
+  border: 2px solid rgba(255, 46, 136, 0.55);
+  color: #ffd6e8;
+  backdrop-filter: blur(2px);
+  z-index: 4;
+  touch-action: none;
+}
+.jump-icon { font-size: clamp(1.5rem, 4vmin, 2rem); line-height: 1; }
+.jump-label { font-size: 0.6rem; font-weight: 900; letter-spacing: 1px; }
+.jump-btn:active { background: rgba(255, 46, 136, 0.35); }
+
+/* Frågan */
 .question-wrap {
   position: absolute;
   inset: 0;
-  z-index: 5;
+  z-index: 6;
   display: grid;
   place-items: center;
   padding: 16px;
   background: rgba(13, 2, 33, 0.88);
+  backdrop-filter: blur(2px);
 }
 .question-panel {
   width: min(440px, 100%);
-  background: var(--panel);
+  background: rgba(28, 16, 64, 0.98);
   border: 3px solid var(--gold);
   border-radius: 16px;
   padding: 18px;
@@ -125,7 +167,7 @@ canvas.board {
 }
 .boss-tag { color: var(--gold); font-weight: 800; margin: 0 0 4px; }
 .q-text {
-  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  font-size: clamp(1.5rem, 5.5vw, 2.2rem);
   font-weight: 800;
   letter-spacing: 1px;
   margin: 6px 0 16px;
@@ -133,7 +175,7 @@ canvas.board {
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .answer-btn {
   min-height: 64px;
-  font-size: clamp(1.3rem, 5vw, 1.7rem);
+  font-size: clamp(1.25rem, 5vw, 1.6rem);
   font-weight: 800;
   background: #241650;
   border: 3px solid var(--violet);
@@ -144,28 +186,37 @@ canvas.board {
 .answer-btn.wrong { border-color: #ff5d5d; background: #3a1030; animation: shake 0.3s; }
 .answer-btn.right { border-color: #7dff9b; background: #123a24; }
 .answer-btn:disabled { opacity: 0.75; }
-.q-feedback { min-height: 3.2em; margin-top: 12px; font-weight: 700; }
+.q-feedback { min-height: 3em; margin-top: 12px; font-weight: 700; }
 .fb-ok { color: #7dff9b; margin: 0; }
 .fb-no { color: #ffb84d; margin: 0; }
 .fb-idle { color: var(--violet); margin: 0; font-weight: 500; }
 
-/* Start och slut */
+/* Start och slut – fyller skärmen, kan scrolla om det behövs */
 .start, .end {
+  overflow-y: auto;
   align-items: center;
   justify-content: center;
   text-align: center;
-  overflow-y: auto;
-  gap: 14px;
+  gap: 12px;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+.start .sound-btn, .end .sound-btn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  margin: 0;
 }
 .hero-img {
-  width: min(320px, 72vw);
+  width: auto;
+  max-width: 70vw;
+  max-height: 30vh;
   height: auto;
   border-radius: 14px;
   border: 3px solid #2a1a5e;
 }
 .title {
   margin: 0;
-  font-size: clamp(2.2rem, 9vw, 3.8rem);
+  font-size: clamp(2rem, 8vw, 3.6rem);
   font-weight: 900;
   letter-spacing: 4px;
   color: var(--pink);
@@ -176,7 +227,7 @@ canvas.board {
 .big-btn {
   min-height: 64px;
   padding: 14px 42px;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
   font-weight: 900;
   letter-spacing: 2px;
   background: var(--gold);
@@ -196,7 +247,7 @@ canvas.board {
   border: 2px solid var(--violet);
   border-radius: 12px;
 }
-.how { max-width: 46ch; margin: 0; color: #cfc4f5; line-height: 1.5; }
+.how { max-width: 44ch; margin: 0; color: #cfc4f5; line-height: 1.5; font-size: clamp(0.9rem, 2.6vw, 1rem); }
 .records { margin: 0; color: var(--violet); font-weight: 700; }
 .stars {
   margin: 0;
@@ -218,22 +269,19 @@ canvas.board {
 .stat-grid p { margin: 0; }
 .stat-grid strong { color: var(--text); font-size: 1.15em; }
 
-@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
-/* Liggande på telefon: kontrollerna i hörnen, planen i mitten */
-@media (orientation: landscape) and (max-height: 520px) {
-  .play .controls {
-    position: absolute;
-    left: max(16px, env(safe-area-inset-left));
-    right: max(16px, env(safe-area-inset-right));
-    bottom: max(16px, env(safe-area-inset-bottom));
-    z-index: 3;
-  }
-  .ctl { width: 56px; height: 56px; font-size: 1.3rem; }
-  .hud { font-size: 0.8rem; gap: 8px; }
-  .game { gap: 6px; }
+/* Låg skärm (telefon i liggande): mindre kontroller, kompakt HUD */
+@media (max-height: 500px) {
+  .stick { width: 92px; left: max(12px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom)); }
+  .jump-btn { width: 82px; right: max(14px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  .hud { top: max(6px, env(safe-area-inset-top)); gap: 6px; }
+  .pill { padding: 4px 9px; font-size: 0.7rem; }
+  .sound-btn { width: 38px; height: 38px; font-size: 0.95rem; }
+  .hero-img { max-height: 26vh; }
+  .how { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
