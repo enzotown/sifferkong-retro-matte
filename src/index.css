@@ -7,6 +7,7 @@
   --gold: #ffe14d;
   --violet: #8f7bff;
   --text: #f4efff;
+  --corner: 80px;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
@@ -32,13 +33,15 @@ body {
 }
 .play { padding: 0; overflow: hidden; }
 
-/* Spelplanen fyller hela skärmen */
+/* Spelplanen fyller skärmen utom Skolappars hörn uppe till vänster (80×80 px, där Kotten
+   står): på stående skärm börjar den under hörnet, på liggande till höger om det */
 canvas.board {
   position: absolute;
-  inset: 0;
+  top: var(--corner);
+  left: 0;
   display: block;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--corner));
   image-rendering: pixelated;
   background: var(--deep);
   touch-action: manipulation;
@@ -53,11 +56,11 @@ canvas.board {
   z-index: 2;
 }
 
-/* HUD ovanpå spelet */
+/* HUD ovanpå spelet, till höger om hörnet */
 .hud {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
+  top: max(18px, env(safe-area-inset-top));
+  left: calc(var(--corner) + 8px);
   right: max(12px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
@@ -282,6 +285,11 @@ canvas.board {
   .sound-btn { width: 38px; height: 38px; font-size: 0.95rem; }
   .hero-img { max-height: 26vh; }
   .how { display: none; }
+}
+
+@media (orientation: landscape) {
+  canvas.board { top: 0; left: var(--corner); width: calc(100% - var(--corner)); height: 100%; }
+  .hud { top: max(10px, env(safe-area-inset-top)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
