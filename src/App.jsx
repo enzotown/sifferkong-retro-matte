@@ -100,6 +100,9 @@ export default function App() {
           svara rätt för att komma upp. Nå toppen och rädda bananen!
         </p>
         <p className="records">🏆 Rekord {save.best} · 🍌 {save.bananas} · Torn {save.tower}</p>
+        <p style={{ margin: 0, fontSize: '0.8rem' }}>
+          <a href="https://www.skolappar.org/app/sifferkong" style={{ color: '#cfc4f5' }}>Mer om appen på Skolappar</a>
+        </p>
         {soundBtn}
       </main>
     );
