@@ -54,7 +54,7 @@ function mul(d) {
   return {
     text: `${a} × ${b} = ?`,
     answer: a * b,
-    hint: b > 2 ? `Tänk: ${a} × ${b} = ${a} × ${b - 1} + ${a}.` : `Dubbla ${a} – och en gång till.`,
+    hint: b > 2 ? `Tänk: ${a} × ${b} = ${a} × ${b - 1} + ${a}.` : `${a} × 2 är dubbelt så mycket: ${a} + ${a}.`,
     wrongs: [a * (b + 1), a * (b - 1), (a + 1) * b, a * b + 10],
   };
 }
